@@ -1,0 +1,19 @@
+{
+  "description": "岭南荒野·破屋求生（2.5D 大场景渲染版，原生 Canvas 2D + 离屏缓存）",
+  "packOptions": { "ignore": [] },
+  "setting": {
+    "urlCheck": false,
+    "es6": false,
+    "postcss": false,
+    "minified": false,
+    "newFeature": false
+  },
+  "compileType": "game",
+  "libVersion": "3.5.0",
+  "appid": "touristappid",
+  "projectname": "powu-25d",
+  "debugOptions": { "hidedInDevtools": [] },
+  "isGameTourist": true,
+  "simulatorType": "wechat",
+  "simulatorPluginLibVersion": {}
+}

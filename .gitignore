@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+
+# 微信开发者工具
+project.private.config.json
+.miniprogram/
+
+# 日志与依赖
+*.log
+node_modules/
