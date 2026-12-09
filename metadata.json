@@ -1,0 +1,6 @@
+{
+  "name": "岭南荒野 · 破屋求生",
+  "description": "原生 Canvas 2D 纯 JS 微信小游戏《岭南荒野 · 破屋求生》（2.5D 大场景渲染版），包含古代田园村庄、离屏缓存、物品合成、好感度与开篇剧情。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

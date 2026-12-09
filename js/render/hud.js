@@ -26,96 +26,180 @@ function drawButton(ctx, r, bg, fg, label, size) {
   ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2);
 }
 
-/** 顶部全局信息 6 项：好感度 / 体力 / 领体力 / 升级 / 银元宝 / 种子（避让胶囊） */
-function drawTopInfo(ctx, state, L, t, hits) {
+/** 顶部全局信息（紧凑双行古风木韵勋章条：首行避让胶囊，次行体力与元宝种子） */
+function drawTopInfo(ctx, state, L, t, hits, cache, dpr) {
   var C = CFG.COLORS;
-  var right = contentRight(L);
+  var info = L.info;
   var lv = state.level || 1, inti = state.intimacy || 0;
   var curCost = lv <= 1 ? 0 : CFG.levelUpCost(lv);
   var nextCost = CFG.levelUpCost(lv + 1);
   var span = Math.max(1, nextCost - curCost);
+  var affRatio = Math.max(0, Math.min(1, (inti - curCost) / span));
 
-  ctx.fillStyle = C.text; ctx.font = '12px sans-serif';
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('好感度', L.pad, L.info.affinity.y + L.info.affinity.h / 2);
-  var affBar = { x: L.pad + 44, y: L.info.affinity.y + 4,
-    w: Math.max(40, right - 62 - (L.pad + 44)), h: L.info.affinity.h - 8 };
-  affBar.w = Math.min(affBar.w, right - 62 - affBar.x);
-  P.drawBar(ctx, affBar, Math.max(0, inti - curCost) / span, C.greenDark, 'Lv.' + lv + ' ' + inti + '/' + nextCost);
+  // ---- Row 1: 家门等级圆徽章 + 好感度条 + 升级按钮（与右上角胶囊平齐） ----
+  var r1x = info.affinity.x, r1y = info.row1Y, r1h = info.row1H;
+  var r1w = Math.max(120, info.row1Right - r1x);
 
-  // 升级按钮（胶囊化，命中注册）
-  var up = L.info.upgradeBtn;
-  up.x = right - up.w;
-  if (LOGIC.canUpgrade(state)) drawButton(ctx, up, C.accent, C.white, '升级', 12);
-  else drawButton(ctx, up, '#E0D8C8', C.textLight, '未满', 12);
+  // 离屏缓存Row1木框胶囊底
+  if (cache) {
+    var row1Bg = cache.get('hud_r1_' + r1w + 'x' + r1h, r1w + 6, r1h + 6, dpr || 1, function (c) {
+      P.woodFrame(c, 0, 0, r1w, r1h, 15, {
+        borderW: 3.5,
+        innerFill: 'rgba(252,248,239,0.93)',
+        brassCorners: false,
+      });
+    });
+    ctx.drawImage(row1Bg, r1x, r1y, r1w + 6, r1h + 6);
+  }
+
+  // 左侧翠玉等级圆章
+  var badgeR = r1h * 0.52;
+  var bx = r1x + badgeR - 1, by = r1y + r1h / 2;
+  ctx.save();
+  ctx.fillStyle = '#4A7C59';
+  ctx.beginPath(); ctx.arc(bx, by, badgeR, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#E5BE6A'; ctx.lineWidth = 1.8; ctx.stroke();
+  ctx.fillStyle = '#FFFDF6';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(lv + '级', bx, by + 0.5);
+  ctx.restore();
+
+  // 好感度进度条
+  var up = info.upgradeBtn;
+  var affX = bx + badgeR + 6;
+  var affW = Math.max(48, up.x - affX - 6);
+  P.drawBar(ctx, { x: affX, y: r1y + 6, w: affW, h: r1h - 12 }, affRatio, '#558E63', '好感 ' + inti + '/' + nextCost);
+
+  // 升级 / 未满雕刻按钮
+  if (LOGIC.canUpgrade(state)) {
+    P.woodButton(ctx, up, '#D35444', '#A83226', '#611912', C.white, '升级', 11);
+  } else {
+    P.woodButton(ctx, up, '#EAE0CF', '#D5C7B0', '#A89476', '#6E5A44', '未满', 10.5);
+  }
   hits.push({ id: 'upgradeBtn', rect: up });
 
-  // 体力条 + 倒计时胶囊
-  ctx.fillStyle = C.text; ctx.font = '12px sans-serif'; ctx.fillText('体力', L.pad, L.info.stamina.y + L.info.stamina.h / 2);
+  // ---- Row 2: 体力槽 + 领体力按钮 | 银元宝 + 种子 ----
+  var r2y = info.row2Y, r2h = info.row2H;
+  var stR = info.stamina;
+  var stW = Math.round(stR.w);
+
+  // 左侧体力木框条
+  if (cache) {
+    var stBg = cache.get('hud_st_' + stW + 'x' + r2h, stW + 6, r2h + 6, dpr || 1, function (c) {
+      P.woodFrame(c, 0, 0, stW, r2h, 14, {
+        borderW: 3,
+        innerFill: 'rgba(252,248,239,0.93)',
+        brassCorners: false,
+      });
+    });
+    ctx.drawImage(stBg, stR.x, r2y, stW + 6, r2h + 6);
+  }
+
+  // 体力图标
+  P.drawStaminaIcon(ctx, stR.x + 15, r2y + r2h / 2, 0.9);
   var st = state.stamina || 0;
-  var stBar = { x: L.pad + 34, y: L.info.stamina.y + 4,
-    w: Math.max(40, (right - L.pad) * 0.55 - 34), h: L.info.stamina.h - 8 };
-  P.drawBar(ctx, stBar, Math.min(1, st / CFG.STAMINA_SOFT_MAX), C.brownDark, st + '/' + CFG.STAMINA_SOFT_MAX);
+  var claim = info.claimBtn;
+  var stBarX = stR.x + 26;
+  var stBarW = Math.max(44, claim.x - stBarX - 5);
+  P.drawBar(ctx, { x: stBarX, y: r2y + 6, w: stBarW, h: r2h - 12 }, Math.min(1, st / CFG.STAMINA_SOFT_MAX), '#B57D43', st + '/' + CFG.STAMINA_SOFT_MAX);
+
+  // 倒计时小气泡（若体力未满，浮在体力条下方边缘）
   if (st < CFG.STAMINA_SOFT_MAX) {
     var remain = CFG.REGEN_MS - ((Date.now() - state.lastRegen) % CFG.REGEN_MS);
     if (!(remain >= 0) || remain > CFG.REGEN_MS) remain = CFG.REGEN_MS;
     var mm = Math.floor(remain / 60000), ss = Math.floor((remain % 60000) / 1000);
     var capText = (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss;
-    P.capsule(ctx, stBar.x + stBar.w + 6, L.info.stamina.y + 2, 52, 20, capText, '#8B6F47');
+    P.capsule(ctx, stBarX, r2y + r2h + 2, 42, 14, capText, '#7A512D');
   }
 
-  // 领体力按钮（命中注册）
-  var claim = L.info.claimBtn;
-  claim.x = right - claim.w;
-  claim.w = Math.max(72, claim.w);
-  drawButton(ctx, claim, C.brown, C.white, '领体力 +' + CFG.CLAIM_AMOUNT, 12);
+  // 领体力雕刻小按钮
+  P.woodButton(ctx, claim, '#9E7346', '#7A542F', '#4A2F15', C.white, '领+' + CFG.CLAIM_AMOUNT, 10.5);
   hits.push({ id: 'claimBtn', rect: claim });
 
-  // 银元宝 / 种子（一行，胶囊徽章）
-  ctx.fillStyle = C.brownDark; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left';
-  var line = '银元宝 ' + (state.ingots || 0);
-  ctx.fillText(line, L.pad, L.info.ingot.y + L.info.ingot.h / 2);
-  var ix = L.pad + ctx.measureText(line).width + 14;
-  if (state.seeds) {
-    P.capsule(ctx, ix, L.info.ingot.y - 2, 78, 20, '种子 ' + state.seeds, '#6F8F6A');
+  // 右侧银元宝 + 种子木框条
+  var ingR = info.ingot;
+  var ingW = Math.round(ingR.w);
+  if (cache) {
+    var ingBg = cache.get('hud_ing_' + ingW + 'x' + r2h, ingW + 6, r2h + 6, dpr || 1, function (c) {
+      P.woodFrame(c, 0, 0, ingW, r2h, 14, {
+        borderW: 3,
+        innerFill: 'rgba(252,248,239,0.93)',
+        brassCorners: false,
+      });
+    });
+    ctx.drawImage(ingBg, ingR.x, r2y, ingW + 6, r2h + 6);
+  }
+
+  // 绘制元宝图标与数值
+  var hasSeeds = !!state.seeds;
+  P.drawIngotIcon(ctx, ingR.x + 17, r2y + r2h / 2, 0.85);
+  ctx.fillStyle = '#4A3420';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(state.ingots || 0), ingR.x + 30, r2y + r2h / 2 + 0.5);
+
+  if (hasSeeds) {
+    var sx = ingR.x + ingW * 0.52;
+    P.drawSeedIcon(ctx, sx, r2y + r2h / 2, 0.9);
+    ctx.fillStyle = '#2E6B40';
+    ctx.fillText(String(state.seeds), sx + 10, r2y + r2h / 2 + 0.5);
   }
 }
 
 /** 全局任务栏（3 张卡，标注来源，角标） */
 function drawTaskBar(ctx, state, L, hits) {
   var C = CFG.COLORS;
-  ctx.fillStyle = C.text; ctx.font = '12px sans-serif';
+  // 任务栏标题加半透明浅底条保证对比度
+  ctx.fillStyle = 'rgba(252,248,240,0.82)';
+  P.roundRect(ctx, L.pad - 4, L.taskTitleY - 10, 210, 20, 6); ctx.fill();
+  ctx.fillStyle = '#4A3B2C'; ctx.font = 'bold 11px sans-serif';
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('任务 · 交一单刷一单（点卡片交付）', L.pad, L.taskTitleY);
+  ctx.fillText('任务栏 · 交一单刷一单（点卡片交付）', L.pad + 2, L.taskTitleY);
 
   state.tasks.forEach(function (task, i) {
     var r = L.tasks[i];
-    // 卡片立体底：阴影 + 圆角 + 浅色描边
-    ctx.fillStyle = 'rgba(60,45,30,0.14)';
-    P.roundRect(ctx, r.x, r.y + 3, r.w, r.h, 10); ctx.fill();
-    ctx.fillStyle = C.card;
-    P.roundRect(ctx, r.x, r.y, r.w, r.h, 10); ctx.fill();
-    ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.stroke();
-
-    var isMain = task.type === 'main';
-    var giver = isMain ? LOGIC.familyById(task.giverId) : LOGIC.travelerById(task.giverId);
-    ctx.fillStyle = giver.color;
-    ctx.beginPath(); ctx.arc(r.x + 14, r.y + 14, 9, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = C.text; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText(giver.name, r.x + 26, r.y + 14);
-    ctx.fillStyle = isMain ? C.greenDark : C.brownDark; ctx.font = 'bold 8px sans-serif';
-    ctx.textAlign = 'right'; ctx.fillText(isMain ? '主线' : '差旅', r.x + r.w - 6, r.y + 14);
-
-    // 任务卡不标注来源（用户要求：每个标签页独立，家页不显示采集内容）
-    ctx.fillStyle = C.text; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText(task.want + ' Lv' + task.level, r.x + 7, r.y + 38);
-
     var has = state.board.some(function (it) {
       return it && LOGIC.isChainItem(it) && LOGIC.itemDisplayName(it) === task.want;
     });
-    ctx.fillStyle = has ? C.greenDark : C.textLight; ctx.font = 'bold 9px sans-serif';
-    ctx.fillText(has ? '点此交付' : '还差' + task.want, r.x + 7, r.y + r.h - 10);
-    if (has) P.badge(ctx, r.x + r.w - 9, r.y + r.h - 9, 4); // 红点角标
+
+    // 卡片立体底：可交付时淡翠绿高亮
+    ctx.fillStyle = 'rgba(50,40,30,0.16)';
+    P.roundRect(ctx, r.x, r.y + 3, r.w, r.h, 11); ctx.fill();
+    ctx.fillStyle = has ? '#F1F8F3' : 'rgba(252,249,242,0.94)';
+    P.roundRect(ctx, r.x, r.y, r.w, r.h, 11); ctx.fill();
+    ctx.strokeStyle = has ? '#4A7C59' : '#D8CEBE'; ctx.lineWidth = has ? 1.8 : 1; ctx.stroke();
+
+    var isMain = task.type === 'main';
+    var giver = isMain ? LOGIC.familyById(task.giverId) : LOGIC.travelerById(task.giverId);
+
+    // 迷你头像圆徽章
+    ctx.fillStyle = giver.color;
+    ctx.beginPath(); ctx.arc(r.x + 15, r.y + 16, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#FFFDF6'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#FFFDF6'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(giver.name.slice(0, 1), r.x + 15, r.y + 16.5);
+
+    ctx.fillStyle = C.text; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(giver.name, r.x + 28, r.y + 16);
+    ctx.fillStyle = isMain ? '#4A7C59' : '#8B5A2B'; ctx.font = 'bold 8px sans-serif';
+    ctx.textAlign = 'right'; ctx.fillText(isMain ? '家人' : '访客', r.x + r.w - 7, r.y + 16);
+
+    // 需求物品名称
+    ctx.fillStyle = '#3E2F20'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(task.want + ' ' + task.level + '阶', r.x + 8, r.y + 43);
+
+    // 底部交付按钮感标签
+    if (has) {
+      ctx.fillStyle = '#4A7C59';
+      P.roundRect(ctx, r.x + 7, r.y + r.h - 23, r.w - 14, 17, 5); ctx.fill();
+      ctx.fillStyle = '#FFFDF6'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('点此交付', r.x + r.w / 2, r.y + r.h - 14.5);
+      P.badge(ctx, r.x + r.w - 6, r.y + 6, 4.5);
+    } else {
+      ctx.fillStyle = '#8C7D6B'; ctx.font = '10px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText('缺 ' + task.want, r.x + 8, r.y + r.h - 13);
+    }
 
     hits.push({ id: 'task:' + i, rect: r, data: { taskId: task.id } });
   });
@@ -124,13 +208,15 @@ function drawTaskBar(ctx, state, L, hits) {
 /** 出售区：棋盘下方 40px 空白带（标签栏之上，互不重叠） */
 function drawSellZone(ctx, L, dragging, hits) {
   var s = L.field.sellZone;
-  ctx.fillStyle = dragging ? '#E4D2B8' : '#F0ECE0';
-  P.roundRect(ctx, s.x, s.y, s.w, s.h, 8); ctx.fill();
-  ctx.strokeStyle = dragging ? '#8B6F47' : C_LINE; ctx.lineWidth = dragging ? 2 : 1; ctx.stroke();
-  ctx.fillStyle = C_BROWN; ctx.font = '12px sans-serif';
+  ctx.fillStyle = dragging ? '#6E4726' : '#7A512D';
+  P.roundRect(ctx, s.x - 1, s.y - 1, s.w + 2, s.h + 2, 11); ctx.fill();
+  ctx.fillStyle = dragging ? 'rgba(236,214,180,0.96)' : 'rgba(250,245,233,0.94)';
+  P.roundRect(ctx, s.x + 3, s.y + 3, s.w - 6, s.h - 6, 8); ctx.fill();
+  ctx.strokeStyle = dragging ? '#B88446' : '#D4C3A3'; ctx.lineWidth = dragging ? 1.6 : 1; ctx.stroke();
+  ctx.fillStyle = dragging ? '#6E4720' : '#7A512D'; ctx.font = 'bold 12px sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(dragging ? '松手出售 · +1 银元宝' : '出售区 · 拖到这里 +1 银元宝', s.x + s.w / 2, s.y + s.h / 2);
-  hits.push({ id: 'sellZone', rect: s, lowPriority: true }); // 低优先级：标签栏之上独立
+  ctx.fillText(dragging ? '松手即可出售 · +1 银元宝' : '出售区 · 拖至此处换取 +1 银元宝', s.x + s.w / 2, s.y + s.h / 2);
+  hits.push({ id: 'sellZone', rect: s, lowPriority: true });
 }
 var C_LINE = '#E4DCCB';
 var C_BROWN = '#8B6F47';
@@ -146,85 +232,124 @@ function hasDeliverable(state) {
 
 /** 底部标签栏（命中注册，视觉上在出售区之下但几何不重叠）
  *  有可交付任务时，在「采集」标签右上角画感叹号角标。 */
-/** 卡通标签图案：家=小房子，采集=野菜篮（程序化绘制，不依赖 emoji 字体） */
-function drawTabIcon(ctx, key, cx, cy, color) {
+/** 精致多色卡通标签图案：家=岭南青瓦小院，采集=满载鲜蔬竹篮 */
+function drawTabIcon(ctx, key, cx, cy, active) {
   ctx.save();
   if (key === 'home') {
-    // 小房子：屋顶 + 墙 + 门
-    ctx.fillStyle = color;
-    ctx.beginPath(); ctx.moveTo(cx - 11, cy - 2); ctx.lineTo(cx, cy - 11); ctx.lineTo(cx + 11, cy - 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = color; P.roundRect(ctx, cx - 8, cy - 2, 16, 11, 2); ctx.fill();
-    ctx.fillStyle = '#FFFDF6'; P.roundRect(ctx, cx - 2.5, cy + 2, 5, 7, 1); ctx.fill();
+    // 屋檐 + 墙体 + 暖灯门
+    ctx.fillStyle = active ? '#FCE8BA' : '#8B6239';
+    P.roundRect(ctx, cx - 8, cy - 2, 16, 10, 2); ctx.fill();
+    ctx.fillStyle = active ? '#FFFDF6' : '#588157';
+    ctx.beginPath();
+    ctx.moveTo(cx - 11.5, cy - 1); ctx.lineTo(cx, cy - 10.5); ctx.lineTo(cx + 11.5, cy - 1);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = active ? '#4A7C59' : '#FFFDF6';
+    P.roundRect(ctx, cx - 2.5, cy + 1.5, 5, 6.5, 1); ctx.fill();
   } else {
-    // 野菜篮：篮身 + 提手 + 菜叶
-    ctx.fillStyle = color;
-    ctx.beginPath(); ctx.ellipse(cx, cy + 5, 9, 6, 0, 0, Math.PI); ctx.fill();
-    ctx.strokeStyle = color; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(cx, cy + 2, 7, Math.PI, 0); ctx.stroke();
-    ctx.fillStyle = '#8FBF85';
-    ctx.beginPath(); ctx.ellipse(cx - 3, cy - 4, 4, 3, -0.4, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(cx + 4, cy - 5, 4, 3, 0.4, 0, Math.PI * 2); ctx.fill();
+    // 满载绿叶菜的编织竹篮
+    ctx.fillStyle = active ? '#A3E4A8' : '#58945C';
+    ctx.beginPath(); ctx.ellipse(cx - 3.5, cy - 3.5, 4.5, 3, -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + 3.5, cy - 4, 4.5, 3, 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, cy - 5, 3.5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+    // 提手
+    ctx.strokeStyle = active ? '#FCE8BA' : '#7A512D'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(cx, cy + 0.5, 7, Math.PI, 0); ctx.stroke();
+    // 竹篮身
+    ctx.fillStyle = active ? '#F5D49B' : '#B5844C';
+    ctx.beginPath(); ctx.ellipse(cx, cy + 1, 9.5, 7, 0, 0, Math.PI); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = active ? '#8B5A2B' : '#6E4726'; ctx.lineWidth = 1; ctx.stroke();
   }
   ctx.restore();
 }
 
-function drawTabBar(ctx, state, L, hits) {
+function drawTabBar(ctx, state, L, hits, cache, dpr) {
   var C = CFG.COLORS;
-  ctx.fillStyle = C.card; P.roundRect(ctx, L.tabBar.x, L.tabBar.y, L.tabBar.w, L.tabBar.h, 12); ctx.fill();
+  var tw = Math.round(L.tabBar.w), th = Math.round(L.tabBar.h);
+  if (cache) {
+    var tabBg = cache.get('hud_tab_wood_' + tw + 'x' + th, tw + 6, th + 8, dpr || 1, function (c) {
+      P.woodFrame(c, 0, 0, tw, th, 14, {
+        borderW: 5,
+        innerFill: 'rgba(252,248,239,0.96)',
+        brassCorners: true,
+      });
+    });
+    ctx.drawImage(tabBg, L.tabBar.x, L.tabBar.y, tw + 6, th + 8);
+  } else {
+    P.woodFrame(ctx, L.tabBar.x, L.tabBar.y, tw, th, 14, { borderW: 5, innerFill: 'rgba(252,248,239,0.96)' });
+  }
+
   var pending = hasDeliverable(state);
   L.tabBar.tabs.forEach(function (t) {
     var active = state.scene === t.key;
-    if (active) { ctx.fillStyle = C.greenDark; P.roundRect(ctx, t.x, t.y, t.w, t.h, 8); ctx.fill(); }
-    var fg = active ? C.white : C.greenDark;
+    var padTab = { x: t.x + 2, y: t.y + 1, w: t.w - 4, h: t.h - 2 };
+    if (active) {
+      P.woodButton(ctx, padTab, '#5E926E', '#3E6B4C', '#294A33', '#FFFDF6', '', 13);
+    }
+    var fg = active ? '#FFFDF6' : '#4A7C59';
     var showBang = (t.key === 'field' && pending);
     var cy = t.y + t.h / 2;
-    // 卡通图案 + 文字，整体居中；感叹号时略左移
-    var shift = showBang ? 10 : 0;
-    drawTabIcon(ctx, t.key, t.x + t.w / 2 - 26 - shift, cy, fg);
+
+    ctx.font = 'bold 13px sans-serif';
+    var labelW = ctx.measureText(t.label).width;
+    var iconSpace = 24;
+    var totalW = iconSpace + labelW;
+    var startX = t.x + (t.w - totalW) / 2 - (showBang ? 6 : 0);
+
+    drawTabIcon(ctx, t.key, startX + 10, cy, active);
     ctx.fillStyle = fg;
-    ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(t.label, t.x + t.w / 2 - 12 - shift, cy);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(t.label, startX + iconSpace, cy);
+
     if (showBang) {
-      P.badge(ctx, t.x + t.w / 2 + 30, t.y + 10, 7); // 红底角标
+      var bx = Math.min(t.x + t.w - 12, startX + totalW + 10);
+      P.badge(ctx, bx, t.y + 10, 7);
       ctx.fillStyle = C.white; ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('!', t.x + t.w / 2 + 30, t.y + 10);
+      ctx.fillText('!', bx, t.y + 10);
     }
     hits.push({ id: 'tab:' + t.key, rect: t, data: { scene: t.key } });
   });
 }
 
-/** 家页功能入口：图2风格环绕圆形图标（带倒计时胶囊 + 红点角标）+ 剧情/庄户
- *  这些是占位入口，点击给轻提示；正式功能在后续阶段接入。 */
+/** 家页功能入口：定制矢量古风圆形徽章（含标签缎带+不溢出倒计时+红点）与底栏剧情按钮 */
 function drawHomeEntries(ctx, state, L, t, hits) {
-  var C = CFG.COLORS;
   var s = L.home.scene;
-  var r = Math.max(18, Math.min(28, s.w * 0.075)); // 图标半径随屏宽自适应
+  var r = Math.max(18, Math.min(22, Math.round(s.w * 0.062))); // 精巧徽章尺寸，留出中央大片风景
+  var leftX = s.x + r + 8;
+  var rightX = s.x + s.w - r - 8;
 
-  // 四周环绕入口（图2布局）：左侧3个 + 右侧3个
   var entries = [
-    { id: 'game', label: '玩法', emoji: '玩', color: '#D98A7A', x: s.x + r + 6, y: s.y + s.h * 0.16, cd: '17时26分', dot: true },
-    { id: 'feast', label: '宴席', emoji: '宴', color: '#E0A25C', x: s.x + r + 6, y: s.y + s.h * 0.32, cd: '2时26分', dot: false },
-    { id: 'trade', label: '游商', emoji: '商', color: '#8B6F47', x: s.x + r + 6, y: s.y + s.h * 0.48, cd: '3天16时', dot: true },
-    { id: 'gift', label: '好礼', emoji: '礼', color: '#C99A8A', x: s.x + s.w - r - 6, y: s.y + s.h * 0.16, cd: '27时14分', dot: true },
-    { id: 'build', label: '营造', emoji: '建', color: '#9FB8A0', x: s.x + s.w - r - 6, y: s.y + s.h * 0.32, cd: '3天16时', dot: false },
-    { id: 'daily', label: '日常', emoji: '日', color: '#7FA8C8', x: s.x + s.w - r - 6, y: s.y + s.h * 0.48, cd: '16时26分', dot: true },
+    { id: 'game', label: '玩法', x: leftX, y: s.y + s.h * 0.14, cd: '17时26分', dot: true },
+    { id: 'feast', label: '宴席', x: leftX, y: s.y + s.h * 0.30, cd: '2时26分', dot: false },
+    { id: 'trade', label: '游商', x: leftX, y: s.y + s.h * 0.46, cd: '3天16时', dot: true },
+    { id: 'gift', label: '好礼', x: rightX, y: s.y + s.h * 0.14, cd: '27时14分', dot: true },
+    { id: 'build', label: '营造', x: rightX, y: s.y + s.h * 0.30, cd: '3天16时', dot: false },
+    { id: 'daily', label: '日常', x: rightX, y: s.y + s.h * 0.46, cd: '16时26分', dot: true },
   ];
   entries.forEach(function (e) {
-    P.roundIcon(ctx, e.x, e.y, r, e.color, e.emoji);
-    // 倒计时胶囊（图2每个图标下方的时间条）
-    P.capsule(ctx, e.x - r * 0.95, e.y + r + 3, r * 1.9, 14, e.cd, '#8B6F47');
-    // 红点角标
-    if (e.dot) P.badge(ctx, e.x + r * 0.82, e.y - r * 0.82, Math.max(5, r * 0.22));
-    hits.push({ id: 'entry:' + e.id, rect: { x: e.x - r, y: e.y - r, w: r * 2, h: r * 2 }, data: { label: e.label } });
+    P.drawEntryIcon(ctx, e.id, e.x, e.y, r, e.cd, e.label, e.dot);
+    hits.push({ id: 'entry:' + e.id, rect: { x: e.x - r - 6, y: e.y - r - 4, w: (r + 6) * 2, h: r * 2 + 22 }, data: { label: e.label } });
   });
 
-  // 底部原本的剧情 / 庄户入口保留（图2底部功能条）
-  drawButton(ctx, L.home.storyBtn, C.green, C.text, '剧情', 13);
-  hits.push({ id: 'storyBtn', rect: L.home.storyBtn });
+  // 底部开篇剧情雕刻木牌按钮（矢量古风卷轴图标，告别模糊emoji）
+  var sb = L.home.storyBtn;
+  P.woodButton(ctx, sb, '#649672', '#437352', '#264731', '#FFFDF6', '', 12);
+  P.drawScrollIcon(ctx, sb.x + 26, sb.y + sb.h / 2, 0.95);
+  ctx.fillStyle = '#FFFDF6';
+  ctx.font = 'bold 12.5px sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('开篇剧情', sb.x + 41, sb.y + sb.h / 2 + 0.5);
+  hits.push({ id: 'storyBtn', rect: sb });
+
   if (state.level2Shown) {
-    drawButton(ctx, L.home.villageBtn, C.line, C.textLight, '庄户（即将开放）', 11);
-    hits.push({ id: 'villageBtn', rect: L.home.villageBtn });
+    var vb = L.home.villageBtn;
+    P.woodButton(ctx, vb, '#EFE6D5', '#DFD3BC', '#8B6F47', '#5A4634', '', 11);
+    P.drawHutIcon(ctx, vb.x + 17, vb.y + vb.h / 2, 0.85);
+    ctx.fillStyle = '#5A4634';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('庄户(将开放)', vb.x + 30, vb.y + vb.h / 2 + 0.5);
+    hits.push({ id: 'villageBtn', rect: vb });
   }
 }
 
